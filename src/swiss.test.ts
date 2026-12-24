@@ -70,8 +70,85 @@ describe('generateSwissPairings', () => {
     const pairings = generateSwissPairings(players, standings, matches);
 
     for (const p of pairings) {
-      const key = [p.playerAId, p.playerBId].sort().join('-');
+      const key = [p.playerAId, p.playerBId!].sort((a, b) => a - b).join('-');
       expect(['1-2', '3-4']).not.toContain(key);
+    }
+  });
+
+  it('evita revanchas cuando una Doble Derrota deja a dos jugadores en el fondo del grupo', () => {
+    const players = makePlayers(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+    const matches: Match[] = [
+      // Ronda 1: tres resultados normales y un double loss
+      {
+        roundId: 1,
+        tournamentId: 1,
+        playerAId: 1,
+        playerBId: 2,
+        gamesA: 2,
+        gamesB: 0,
+        isBye: false,
+        isDoubleLoss: false,
+        completed: true,
+      },
+      {
+        roundId: 1,
+        tournamentId: 1,
+        playerAId: 3,
+        playerBId: 4,
+        gamesA: 2,
+        gamesB: 0,
+        isBye: false,
+        isDoubleLoss: false,
+        completed: true,
+      },
+      {
+        roundId: 1,
+        tournamentId: 1,
+        playerAId: 5,
+        playerBId: 6,
+        gamesA: 2,
+        gamesB: 0,
+        isBye: false,
+        isDoubleLoss: false,
+        completed: true,
+      },
+      {
+        roundId: 1,
+        tournamentId: 1,
+        playerAId: 7,
+        playerBId: 8,
+        gamesA: 0,
+        gamesB: 0,
+        isBye: false,
+        isDoubleLoss: true,
+        completed: true,
+      },
+    ];
+
+    const standings = calculateStandings(players, matches);
+    const pairings = generateSwissPairings(players, standings, matches);
+
+    expect(pairings.length).toBe(4);
+
+    // P7 y P8 (los de doble derrota) no deben volver a enfrentarse
+    for (const p of pairings) {
+      const key = [p.playerAId, p.playerBId!].sort((a, b) => a - b).join('-');
+      expect(key).not.toBe('7-8');
+    }
+
+    // Tampoco debe repetirse ningún enfrentamiento de la ronda 1
+    const round1Pairs = new Set([
+      '1-2',
+      '2-1',
+      '3-4',
+      '4-3',
+      '5-6',
+      '6-5',
+      '7-8',
+      '8-7',
+    ]);
+    for (const p of pairings) {
+      expect(round1Pairs.has(`${p.playerAId}-${p.playerBId}`)).toBe(false);
     }
   });
 });
